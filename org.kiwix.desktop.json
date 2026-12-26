@@ -1,9 +1,9 @@
 {
     "app-id": "org.kiwix.desktop",
     "runtime": "org.kde.Platform",
-    "runtime-version": "5.15-23.08",
+    "runtime-version": "6.10",
     "base": "io.qt.qtwebengine.BaseApp",
-    "base-version": "5.15-23.08",
+    "base-version": "6.10",
     "sdk": "org.kde.Sdk",
     "command": "kiwix-desktop",
     "rename-icon": "kiwix-desktop",
@@ -14,7 +14,10 @@
         "--socket=fallback-x11",
         "--socket=pulseaudio",
         "--share=network",
-        "--share=ipc"
+        "--share=ipc",
+        "--filesystem=home",
+        "--filesystem=/media",
+        "--filesystem=/run/media"
     ],
     "cleanup": [
         "/include",
@@ -39,19 +42,77 @@
     ],
     "modules": [
         {
-            "name": "pugixml",
-            "buildsystem": "meson",
+            "name": "lib64hack",
+            "buildsystem": "simple",
+            "build-commands": [
+                "ln -s lib /app/lib64 "
+            ],
+            "sources": []
+        },
+        {
+            "name": "boost",
+            "buildsystem": "simple",
+            "build-commands": [
+                "./bootstrap.sh --prefix=/app --with-libraries=headers",
+                "./b2 install variant=release link=shared runtime-link=shared cxxflags=\"$CXXFLAGS\" linkflags=\"$LDFLAGS\" -j $FLATPAK_BUILDER_N_JOBS"
+            ],
             "sources": [
                 {
                     "type": "archive",
-                    "dest-filename": "pugixml-1.2.tar.gz",
-                    "sha256": "0f422dad86da0a2e56a37fb2a88376aae6e931f22cc8b956978460c9db06136b",
-                    "url": "https://dev.kiwix.org/kiwix-build/pugixml-1.2.tar.gz",
-                    "dest": "src"
+                    "url": "https://archives.boost.io/release/1.90.0/source/boost_1_90_0.tar.bz2",
+                    "sha256": "49551aff3b22cbc5c5a9ed3dbc92f0e23ea50a0f7325b0d198b705e8ee3fc305"
+                }
+            ]
+        },
+        {
+            "name": "libtorrent",
+            "buildsystem": "cmake-ninja",
+            "builddir": true,
+            "config-opts": [
+                "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://github.com/arvidn/libtorrent/releases/download/v2.0.7/libtorrent-rasterbar-2.0.7.tar.gz",
+                    "sha256": "3850a27aacb79fcc4d352c1f02a7a59e0e8322afdaa1f5d58d676c02edfcfa36"
+                }
+            ]
+        },
+        {
+            "name": "meson",
+            "buildsystem": "simple",
+            "build-commands": [
+                "python3 setup.py build",
+                "python3 setup.py install --prefix=/app --root=/"
+            ],
+            "sources": [
+                {
+                    "type": "git",
+                    "url": "https://github.com/mesonbuild/meson.git",
+                    "tag": "1.6.1",
+                    "commit": "98a2951c9bea3094a1b541530b68286fc0119173"
                 },
                 {
                     "type": "patch",
-                    "path": "patches/pugixml_meson.patch"
+                    "path": "patches/flatpak_meson.patch"
+                }
+            ]
+        },
+        {
+            "name": "pugixml",
+            "buildsystem": "cmake",
+            "config-opts": [
+                "-DBUILD_SHARED_LIBS=ON",
+                "-DCMAKE_POSITION_INDEPENDENT_CODE=ON"
+            ],
+            "builddir": true,
+            "sources": [
+                {
+                    "type": "archive",
+                    "dest-filename": "pugixml-1.16.tar.gz",
+                    "sha256": "4cee1ca4aad395170f4c7a07824f3bdd41f28316c6e1e1090a1425b278ec0b4b",
+                    "url": "https://dev.kiwix.org/kiwix-build/pugixml-1.16.tar.gz"
                 }
             ]
         },
@@ -66,9 +127,13 @@
             "sources": [
                 {
                     "type": "archive",
-                    "dest-filename": "zstd-1.5.5.tar.gz",
-                    "sha256": "98e9c3d949d1b924e28e01eccb7deed865eefebf25c2f21c702e5cd5b63b85e1",
-                    "url": "https://github.com/facebook/zstd/archive/refs/tags/v1.5.5.tar.gz"
+                    "dest-filename": "zstd-1.5.7.tar.gz",
+                    "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+                    "url": "https://dev.kiwix.org/kiwix-build/zstd-1.5.7.tar.gz"
+                },
+                {
+                    "type": "patch",
+                    "path": "patches/zstd_qsort.patch"
                 }
             ]
         },
@@ -100,8 +165,8 @@
                 {
                     "type": "git",
                     "url": "https://github.com/openzim/libzim.git",
-                    "tag": "9.2.3",
-                    "commit": "398a3c25059ee0ec7e2987d6af336d67dd681ba1"
+                    "tag": "9.9.1",
+                    "commit": "6af445d4a8df4c5da5346c63611ae98d67722729"
                 }
             ]
         },
@@ -119,7 +184,7 @@
                     "type": "archive",
                     "dest-filename": "libmicrohttpd-0.9.76.tar.gz",
                     "sha256": "f0b1547b5a42a6c0f724e8e1c1cb5ce9c4c35fb495e7d780b9930d35011ceb4c",
-                    "url": "https://ftp.gnu.org/gnu/libmicrohttpd/libmicrohttpd-0.9.76.tar.gz"
+                    "url": "https://dev.kiwix.org/kiwix-build/libmicrohttpd-0.9.76.tar.gz"
                 },
                 {
                     "type": "archive",
@@ -138,6 +203,10 @@
                 {
                     "type": "patch",
                     "path": "patches/libmicrohttpd_meson_winet6.patch"
+                },
+                {
+                    "type": "patch",
+                    "path": "patches/libmicrohttpd_meson_pipe2.patch"
                 }
             ]
         },
@@ -152,7 +221,7 @@
                     "type": "archive",
                     "dest-filename": "Mustache-4.1.tar.gz",
                     "sha256": "acd66359feb4318b421f9574cfc5a511133a77d916d0b13c7caa3783c0bfe167",
-                    "url": "https://github.com/kainjow/Mustache/archive/v4.1.tar.gz"
+                    "url": "https://dev.kiwix.org/kiwix-build/mustache-4.1.tar.gz"
                 }
             ]
         },
@@ -166,24 +235,8 @@
                 {
                     "type": "git",
                     "url": "https://github.com/kiwix/libkiwix.git",
-                    "tag": "14.0.0",
-                    "commit": "20abebd6237fe5879bf79950a0e620edd620f33a"
-                }
-            ]
-        },
-        {
-            "name": "aria2",
-            "config-opts": [
-                "--disable-libaria2",
-                "--disable-websocket",
-                "--without-sqlite3"
-            ],
-            "sources": [
-                {
-                    "type": "archive",
-                    "dest-filename": "aria2-1.37.0.tar.xz",
-                    "sha256": "60a420ad7085eb616cb6e2bdf0a7206d68ff3d37fb5a956dc44242eb2f79b66b",
-                    "url": "https://dev.kiwix.org/kiwix-desktop/aria2-1.37.0.tar.xz"
+                    "tag": "15.0.0",
+                    "commit": "9ea17433bb5c77f22671783b55f90b53955846a1"
                 }
             ]
         },
@@ -192,7 +245,7 @@
             "buildsystem": "qmake",
             "build-options": {
                 "env": {
-                    "QMAKEPATH": "/app/lib"
+                    "QMAKEPATH": "/app"
                 }
             },
             "config-opts": [],
@@ -200,8 +253,8 @@
                 {
                     "type": "git",
                     "url": "https://github.com/kiwix/kiwix-desktop.git",
-                    "tag": "2.4.1",
-                    "commit": "eead4a224d62504485e2d3f02a7468787dd5ae89"
+                    "tag": "2.6.0",
+                    "commit": "ea5e25df3a09b73db96d7b6a68e08b0d3d4ed68c"
                 }
             ]
         }
